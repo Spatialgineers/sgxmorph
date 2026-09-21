@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGX Heuristic VTuber Pro</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --sgx-blue: #32527B;
+            --sgx-gold: #FDCC0D;
+            --sgx-cyan: #00FFFF;
+            --sgx-dark: #1A1A1A;
+            --sgx-panel: rgba(26, 26, 26, 0.85);
+        }
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000; /* Fondo negro absoluto */
+            font-family: 'Orbitron', sans-serif;
+            color: #fff;
+        }
+
+        /* SGX 45-degree tactical buttons */
+        .sgx-btn {
+            background: rgba(253, 204, 13, 0.05);
+            color: var(--sgx-gold);
+            border: 1px solid var(--sgx-gold);
+            padding: 15px 35px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            display: inline-block;
+            margin: 10px;
+        }
+        
+        .sgx-btn:hover {
+            background: var(--sgx-gold);
+            color: var(--sgx-dark);
+            box-shadow: 0 0 15px rgba(253, 204, 13, 0.5);
+        }
+
+        #ui-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--sgx-panel);
+            backdrop-filter: blur(10px);
+            transition: opacity 0.5s ease;
+        }
+        
+        #hud-terminal {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 350px;
+            max-height: 350px;
+            background: rgba(10, 10, 10, 0.9);
+            border: 1px solid var(--sgx-blue);
+            border-left: 4px solid var(--sgx-gold);
+            padding: 15px;
+            font-size: 0.8rem;
+            overflow-y: auto;
+            pointer-events: none;
+            z-index: 50;
+            box-shadow: 0 0 20px rgba(50, 82, 123, 0.4);
+            display: none;
+            clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+        }
+        
+        .hud-title {
+            color: var(--sgx-gold);
+            font-weight: bold;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--sgx-blue);
+            padding-bottom: 5px;
+            letter-spacing: 1px;
+        }
+        
+        .hud-data { margin: 5px 0; color: #aaa; }
+        .hud-val { color: var(--sgx-cyan); font-weight: bold; }
+        
+        /* SGX Slider Táctico */
+        #morph-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            max-height: 80vh;
+            background: rgba(10, 10, 10, 0.9);
+            border: 1px solid var(--sgx-blue);
+            border-right: 4px solid var(--sgx-gold);
+            padding: 15px;
+            overflow-y: auto;
+            z-index: 50;
+            box-shadow: 0 0 20px rgba(50, 82, 123, 0.4);
+            display: none;
+        }
+
+        .sgx-range {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #333;
+            outline: none;
+            margin-top: 5px;
+        }
+
+        .sgx-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            background: var(--sgx-gold);
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        
+        #webcam {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            z-index: 1;
+            opacity: 0; /* Cámara oculta, solo personaje visible */
+        }
+        
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+        }
+        
+        .hidden { display: none !important; }
+        
+        #title {
+            font-size: 3rem;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: var(--sgx-gold);
+            text-shadow: 0 0 20px rgba(253, 204, 13, 0.5);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+    </style>
+
+    <!-- Three.js (r128) Global -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    
+    <!-- MediaPipe Global -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+    <!-- Capa de Interacción Inicial -->
+    <div id="ui-layer">
+        <h1 id="title">SGX INVERSE VTUBER</h1>
+        <p style="color: #aaa; margin-bottom: 30px; text-align: center; max-width: 650px; line-height: 1.6;">
+            MOTOR DE MAPEADO HEURÍSTICO INVERSO<br>
+            <span style="color: var(--sgx-blue);">Estado Base: BOCA ABIERTA.</span><br>
+            El sistema detectará morphs de cierre, sonrisas y expresiones tristes para triangular tu gesticulación en tiempo real.
+        </p>
+        
+        <input type="file" id="file-input" accept=".glb,.gltf" class="hidden" />
+        <button id="upload-btn" class="sgx-btn">SELECCIONAR MODELO LOCAL</button>
+        <p id="loading-txt" class="hidden" style="color: var(--sgx-gold); margin-top: 15px; font-weight: bold; letter-spacing: 2px;">INICIALIZANDO MOTOR DE RASTREO...</p>
+    </div>
+
+    <!-- HUD de Telemetría Táctica -->
+    <div id="hud-terminal">
+        <div class="hud-title">SGX TELEMETRY // LIPSINC ENGINE</div>
+        <div id="hud-status" class="hud-data" style="color: var(--sgx-gold);">ESPERANDO MODELO...</div>
+        <hr style="border-color: #333; margin: 10px 0;">
+        <div class="hud-data">MOUTH CLOSED (Flat): <span class="hud-val" id="val-closed">0.00</span></div>
+        <hr style="border-color: #333; margin: 10px 0;">
+        <div class="hud-title" style="font-size: 0.7rem;">MORPH AISLADO:</div>
+        <div id="mapped-list" style="font-size: 0.7rem; color: #aaa;">Ninguno</div>
+    </div>
+
+    <!-- Panel de Control Paramétrico (Nuevo) -->
+    <div id="morph-panel">
+        <div class="hud-title">OVERRIDE MANUAL (MORPHER)</div>
+        <button id="toggle-ai-btn" class="sgx-btn" style="width: 100%; margin: 0 0 15px 0; padding: 10px; font-size: 0.8rem;">
+            [ DESACTIVAR IA LIP-SYNC ]
+        </button>
+        <div id="morph-sliders-container"></div>
+    </div>
+
+    <!-- Botón Maestro Ocultar UI -->
+    <button id="master-ui-toggle" class="sgx-btn" style="position: fixed; bottom: 20px; right: 20px; z-index: 999; margin:0; padding: 10px 20px; font-size: 0.8rem;">[ OCULTAR UI ]</button>
+
+    <!-- Elementos de Renderizado -->
+    <video id="webcam" autoplay playsinline muted></video>
+    <div id="canvas-container"></div>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const canvasContainer = document.getElementById('canvas-container');
+        const uploadBtn = document.getElementById('upload-btn');
+        const fileInput = document.getElementById('file-input');
+        const uiLayer = document.getElementById('ui-layer');
+        const loadingTxt = document.getElementById('loading-txt');
+        const hudTerminal = document.getElementById('hud-terminal');
+
+        let scene, camera, renderer, modelGroup;
+        let isEngineRunning = false;
+        let aiOverrideActive = false; // Control de IA
+        
+        // Diccionario Heurístico Expandido
+        let heuristicMap = { closed: [], smile: [], sad: [] };
+        let allMorphs = []; // Almacenará TODOS los morphs detectados
+        let morphEnabled = {}; // Control de encendido/apagado por morph
+        let morphOverride = {}; // Control de Trigger de 3 segundos
+        
+        // Buffers de Suavizado (Lerp) para múltiples canales
+        let currentVals = { closed: 0, smile: 0, sad: 0 };
+        let targetVals = { closed: 0, smile: 0, sad: 0 };
+
+        function initWebGL() {
+            scene = new THREE.Scene();
+            modelGroup = new THREE.Group();
+            scene.add(modelGroup);
+
+            camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 10);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            canvasContainer.appendChild(renderer.domElement);
+
+            // Iluminación para resaltar materiales
+            const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            directionalLight.position.set(2, 5, 5);
+            scene.add(directionalLight);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            requestAnimationFrame(renderLoop);
+        }
+
+        function loadModel(blobUrl) {
+            // Purgar modelo anterior
+            while(modelGroup.children.length > 0) {
+                modelGroup.remove(modelGroup.children[0]);
+            }
+            
+            // Purgar diccionarios
+            heuristicMap = { closed: [], smile: [], sad: [] };
+            document.getElementById('mapped-list').innerHTML = '';
+
+            const loader = new THREE.GLTFLoader();
+            loader.load(blobUrl, (gltf) => {
+                const model = gltf.scene;
+
+                // Centrar y Escalar Automáticamente
+                const box = new THREE.Box3().setFromObject(model);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                
+                model.position.x += (model.position.x - center.x);
+                model.position.y += (model.position.y - center.y);
+                model.position.z += (model.position.z - center.z);
+                
+                const maxDim = Math.max(size.x, size.y, size.z);
+                const scale = 5 / maxDim;
+                model.scale.setScalar(scale);
+
+                let foundLog = '';
+                allMorphs = [];
+                
+                // Inspeccionar mallas en busca de todos los Blendshapes
+                model.traverse((child) => {
+                    if (child.isMesh && child.morphTargetDictionary) {
+                        for (const [name, index] of Object.entries(child.morphTargetDictionary)) {
+                            const n = name.toLowerCase();
+                            
+                            // Guardar en el diccionario global para control manual
+                            allMorphs.push({ mesh: child, index: index, name: name });
+                            
+                            // Mapeo Heurístico Expandido (Smile, Sad, Closed, etc.)
+                            if (n.includes('flat') || n.includes('cerra') || n.includes('close') || n.includes('serio')) {
+                                heuristicMap.closed.push({ mesh: child, index: index, originalName: name });
+                                foundLog += `<span style="color:var(--sgx-cyan);">[AI: CLOSED]</span> ${name}<br>`;
+                            } else if (n.includes('smile') || n.includes('risa') || n.includes('happy') || n.includes('feliz')) {
+                                heuristicMap.smile.push({ mesh: child, index: index, originalName: name });
+                                foundLog += `<span style="color:var(--sgx-cyan);">[AI: SMILE]</span> ${name}<br>`;
+                            } else if (n.includes('sad') || n.includes('triste') || n.includes('meh')) {
+                                heuristicMap.sad.push({ mesh: child, index: index, originalName: name });
+                                foundLog += `<span style="color:var(--sgx-cyan);">[AI: SAD]</span> ${name}<br>`;
+                            } else {
+                                foundLog += `<span style="color:#555">[Manual] ${name}</span><br>`;
+                            }
+                        }
+                    }
+                });
+
+                document.getElementById('mapped-list').innerHTML = foundLog || '<span style="color:#ff5555;">No se encontraron morphs heurísticos.</span>';
+                document.getElementById('hud-status').innerText = 'LIP-SYNC ENLAZADO';
+                
+                // Construir la matriz de control manual
+                buildMorphUI();
+                
+                modelGroup.add(model);
+                modelGroup.position.y = -1.5; 
+
+                if (!isEngineRunning) {
+                    initMediaPipe();
+                } else {
+                    uiLayer.classList.add('hidden');
+                }
+            }, undefined, (error) => {
+                console.error("Error al cargar GLB:", error);
+                document.getElementById('hud-status').innerText = 'ERROR DE CARGA';
+                document.getElementById('hud-status').style.color = '#ff4444';
+            });
+        }
+
+        function initMediaPipe() {
+            loadingTxt.classList.remove('hidden');
+            uploadBtn.style.display = 'none';
+
+            const faceMesh = new FaceMesh({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+            });
+
+            faceMesh.setOptions({
+                maxNumFaces: 1,
+                refineLandmarks: true,
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5
+            });
+
+            faceMesh.onResults((results) => {
+                if (!isEngineRunning) {
+                    isEngineRunning = true;
+                    uiLayer.classList.add('hidden');
+                    hudTerminal.style.display = 'block';
+                }
+
+                if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                    const lm = results.multiFaceLandmarks[0];
+                    const dist = (p1, p2) => Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2) + Math.pow(p2.z - p1.z, 2));
+
+                    // Altura y Anchura del rostro para normalización
+                    const faceHeight = dist(lm[10], lm[152]);
+                    const faceWidth = dist(lm[234], lm[454]);
+
+                    // --- LÓGICA HEURÍSTICA DE ROSTRO ---
+                    // 1. Boca Cerrada / Habla
+                    const mouthOpenDist = dist(lm[13], lm[14]);
+                    const rawOpen = mouthOpenDist / faceHeight;
+                    targetVals.closed = 1.0 - Math.max(0, Math.min(1, (rawOpen - 0.015) / 0.05));
+
+                    // 2. Sonrisa (Expansión horizontal de comisuras)
+                    const mouthWidth = dist(lm[61], lm[291]);
+                    const smileRatio = mouthWidth / faceWidth;
+                    targetVals.smile = Math.max(0, Math.min(1, (smileRatio - 0.35) / 0.07));
+
+                    // 3. Tristeza / Meh (Caída de las comisuras vs labio inferior)
+                    const cornersY = (lm[61].y + lm[291].y) / 2;
+                    const bottomLipY = lm[14].y;
+                    const sadRatio = cornersY - bottomLipY; 
+                    // Si las comisuras están más abajo que el centro de la boca, está triste
+                    targetVals.sad = Math.max(0, Math.min(1, (sadRatio + 0.01) / 0.02));
+                }
+            });
+
+            // Inicialización estable de cámara
+            const cameraUtils = new Camera(videoElement, {
+                onFrame: async () => {
+                    await faceMesh.send({ image: videoElement });
+                },
+                width: 1280,
+                height: 720
+            });
+            cameraUtils.start();
+        }
+
+        function lerp(start, end, amt) {
+            return (1 - amt) * start + amt * end;
+        }
+        
+        // --- CONSTRUCTOR DE UI MANUAL SGX ---
+        function buildMorphUI() {
+            const panel = document.getElementById('morph-panel');
+            const container = document.getElementById('morph-sliders-container');
+            container.innerHTML = ''; 
+            panel.style.display = 'block';
+
+            // Agrupar morphs por nombre para no repetir sliders si varias mallas comparten el morph
+            const uniqueMorphs = [...new Set(allMorphs.map(m => m.name))];
+
+            uniqueMorphs.forEach(morphName => {
+                morphEnabled[morphName] = true; // Encendido por defecto
+                morphOverride[morphName] = false; // Trigger apagado por defecto
+
+                // Sanitizar el nombre para generar un ID HTML válido (remover espacios)
+                const safeId = morphName.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+                const wrapper = document.createElement('div');
+                wrapper.style.marginBottom = '12px';
+                wrapper.innerHTML = `
+                    <div style="font-size:0.75rem; color:var(--sgx-cyan); display:flex; justify-content:space-between; align-items:center; font-weight:bold; margin-bottom: 5px;">
+                        <div style="display:flex; align-items:center; gap: 8px;">
+                            <button id="btn-toggle-${safeId}" style="background:var(--sgx-gold); color:#000; border:none; padding:2px 6px; cursor:pointer; font-size:0.6rem; font-weight:bold; border-radius:3px; min-width: 30px;">ON</button>
+                            <button id="btn-trigger-${safeId}" style="background:#ff4444; color:#fff; border:none; padding:2px 6px; cursor:pointer; font-size:0.6rem; font-weight:bold; border-radius:3px;" title="Trigger 3 Segundos">⚡</button>
+                            <span>${morphName.toUpperCase()}</span>
+                        </div>
+                        <span id="man-val-${safeId}">0.00</span>
+                    </div>
+                    <input type="range" class="sgx-range" min="0" max="1" step="0.01" value="0" id="slider-${safeId}">
+                `;
+                container.appendChild(wrapper);
+
+                const slider = wrapper.querySelector(`#slider-${safeId}`);
+                const valDisplay = wrapper.querySelector(`#man-val-${safeId}`);
+                const btnToggle = wrapper.querySelector(`#btn-toggle-${safeId}`);
+                const btnTrigger = wrapper.querySelector(`#btn-trigger-${safeId}`);
+
+                if (btnTrigger) {
+                    btnTrigger.addEventListener('click', () => {
+                        if (!morphEnabled[morphName]) return; // No disparar si está apagado
+                        
+                        morphOverride[morphName] = true;
+                        btnTrigger.style.background = "#fff";
+                        btnTrigger.style.color = "#000";
+                        
+                        // Override a 1.0 en todas las mallas de este morph
+                        allMorphs.filter(m => m.name === morphName).forEach(item => {
+                            item.mesh.morphTargetInfluences[item.index] = 1.0;
+                        });
+                        if (slider) slider.value = 1.0;
+                        if (valDisplay) valDisplay.innerText = "1.00";
+
+                        // Soltar el Trigger en 3 segundos
+                        setTimeout(() => {
+                            morphOverride[morphName] = false;
+                            btnTrigger.style.background = "#ff4444";
+                            btnTrigger.style.color = "#fff";
+                        }, 3000); 
+                    });
+                }
+
+                if (btnToggle) {
+                    btnToggle.addEventListener('click', () => {
+                        morphEnabled[morphName] = !morphEnabled[morphName];
+                        const isON = morphEnabled[morphName];
+                        
+                        btnToggle.innerText = isON ? "ON" : "OFF";
+                        btnToggle.style.background = isON ? "var(--sgx-gold)" : "#444";
+                        btnToggle.style.color = isON ? "#000" : "#aaa";
+                        
+                        if (slider) {
+                            slider.disabled = !isON;
+                            slider.style.opacity = isON ? "1" : "0.3";
+                        }
+                        
+                        // Forzar la malla a 0 si se apaga, o restaurar slider si se prende
+                        allMorphs.filter(m => m.name === morphName).forEach(item => {
+                            item.mesh.morphTargetInfluences[item.index] = isON ? parseFloat(slider.value) : 0;
+                        });
+                    });
+                }
+
+                if (slider) {
+                    slider.addEventListener('input', (e) => {
+                        if (!morphEnabled[morphName] || morphOverride[morphName]) return; // Bloquear si está apagado o en Trigger
+
+                        const val = parseFloat(e.target.value);
+                        valDisplay.innerText = val.toFixed(2);
+                        
+                        // Inyectar el valor matemático a todas las mallas que tengan este morph
+                        allMorphs.filter(m => m.name === morphName).forEach(item => {
+                            item.mesh.morphTargetInfluences[item.index] = val;
+                            // Sincronizar el HUD de IA si el usuario toca la boca cerrada manualmente
+                            if (heuristicMap.closed.some(h => h.index === item.index && h.mesh === item.mesh)) {
+                                currentVals.closed = val;
+                                targetVals.closed = val;
+                            }
+                        });
+                    });
+                }
+            });
+            
+            // Botón de Override de IA
+            const btnAI = document.getElementById('toggle-ai-btn');
+            btnAI.onclick = () => {
+                aiOverrideActive = !aiOverrideActive;
+                if(aiOverrideActive) {
+                    btnAI.innerText = "[ ACTIVAR IA LIP-SYNC ]";
+                    btnAI.style.color = "#ff4444";
+                    btnAI.style.borderColor = "#ff4444";
+                } else {
+                    btnAI.innerText = "[ DESACTIVAR IA LIP-SYNC ]";
+                    btnAI.style.color = "var(--sgx-gold)";
+                    btnAI.style.borderColor = "var(--sgx-gold)";
+                }
+            };
+        }
+
+        function renderLoop() {
+            // Lerp ajustado para múltiples canales
+            if (!aiOverrideActive) {
+                currentVals.closed = lerp(currentVals.closed, targetVals.closed, 0.5);
+                currentVals.smile = lerp(currentVals.smile, targetVals.smile, 0.4);
+                currentVals.sad = lerp(currentVals.sad, targetVals.sad, 0.3);
+                
+                // Función inyectora heurística
+                const applyHeuristic = (category, currentVal) => {
+                    heuristicMap[category].forEach(item => {
+                        const morphName = item.originalName;
+                        // Solo inyectar si el usuario lo tiene en ON y NO hay un trigger activo de 3 segundos
+                        if (morphEnabled[morphName] && !morphOverride[morphName]) {
+                            item.mesh.morphTargetInfluences[item.index] = currentVal;
+                            
+                            const safeId = morphName.replace(/[^a-zA-Z0-9_-]/g, '_');
+                            const slider = document.getElementById(`slider-${safeId}`);
+                            if(slider) {
+                                slider.value = currentVal;
+                                const valDisplay = document.getElementById(`man-val-${safeId}`);
+                                if(valDisplay) valDisplay.innerText = currentVal.toFixed(2);
+                            }
+                        }
+                    });
+                };
+
+                applyHeuristic('closed', currentVals.closed);
+                applyHeuristic('smile', currentVals.smile);
+                applyHeuristic('sad', currentVals.sad);
+            }
+
+            // Si hay Triggers activos (⚡), la fuerza prevalece sin importar la IA
+            allMorphs.forEach(item => {
+                if (morphOverride[item.name]) {
+                    item.mesh.morphTargetInfluences[item.index] = 1.0;
+                }
+            });
+
+            // Output al HUD
+            document.getElementById('val-closed').innerText = currentVals.closed.toFixed(2);
+
+            if(renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+            requestAnimationFrame(renderLoop);
+        }
+
+        // UI Master Toggle
+        const uiToggleBtn = document.getElementById('master-ui-toggle');
+        if (uiToggleBtn) {
+            uiToggleBtn.addEventListener('click', () => {
+                const uiLayer = document.getElementById('ui-layer');
+                const hud = document.getElementById('hud-terminal');
+                const morphPanel = document.getElementById('morph-panel');
+                
+                if (hud.style.display !== 'none') {
+                    hud.style.display = 'none';
+                    morphPanel.style.display = 'none';
+                    if(!isEngineRunning) uiLayer.classList.add('hidden'); 
+                    uiToggleBtn.innerText = '[ MOSTRAR UI ]';
+                    uiToggleBtn.style.background = 'transparent';
+                    uiToggleBtn.style.color = '#555';
+                    uiToggleBtn.style.borderColor = '#333';
+                } else {
+                    hud.style.display = 'block';
+                    morphPanel.style.display = 'block';
+                    uiToggleBtn.innerText = '[ OCULTAR UI ]';
+                    uiToggleBtn.style.background = 'rgba(253, 204, 13, 0.05)';
+                    uiToggleBtn.style.color = 'var(--sgx-gold)';
+                    uiToggleBtn.style.borderColor = 'var(--sgx-gold)';
+                }
+            });
+        }
+
+        uploadBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                if(!renderer) initWebGL();
+                const url = URL.createObjectURL(file);
+                loadModel(url);
+            }
+        });
+
+    </script>
+</body>
+</html>
